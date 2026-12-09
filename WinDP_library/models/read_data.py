@@ -264,6 +264,28 @@ def _resolve_sheet_name(sheet_lookup, *candidates):
     return None
 
 
+def is_processed_workbook(filepath):
+    """
+    True when ``filepath`` is an Excel workbook with a processed-data sheet.
+
+    Used by the unified load dialog so multi-sheet processed exports are routed
+    through ``read_processed_export`` while single-sheet / raw files still use
+    the preprocessed readers.
+    """
+    extension = os.path.splitext(filepath)[1].lower()
+    if extension not in {".xlsx", ".xls", ".xlsm"}:
+        return False
+    try:
+        workbook = pd.ExcelFile(filepath)
+    except Exception:
+        return False
+    sheet_lookup = {name.casefold(): name for name in workbook.sheet_names}
+    return (
+        _resolve_sheet_name(sheet_lookup, "processed_data", "Datos_procesados")
+        is not None
+    )
+
+
 def read_processed_export(
     path,
     filename,
@@ -398,7 +420,7 @@ def read_processed_export(
 
     magnetic_columns = ["Original Direction (°)", "Declination (°)"]
     magnetic_name = _resolve_sheet_name(
-        sheet_lookup, magnetic_correction_sheet
+        sheet_lookup, magnetic_correction_sheet, "magnetic_corrections"
     )
     if magnetic_name is None:
         magnetic_correction = pd.DataFrame(columns=magnetic_columns)

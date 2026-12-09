@@ -10,7 +10,7 @@ Desktop app for processing wind speed and direction data. Includes the WMM Decli
 - Magnetic correction to geographic North via the World Magnetic Model (WMM) through [pygeomag](https://github.com/boxpet/pygeomag). A midpoint date is used for the for the simple correction, while the complete correction applies the declination to each timestamp.  
 - Direction correction for incorrect anemometer orientation, with correction history
 - Manual deletion of outliers with notes and deletion history and option to undo deletions
-- Export preprocessed and processed Excel workbooks (including preprocessed data, deleted data and magnetic and direction corrections which can be reloaded with the load processed data menu option)
+- Export Excel workbooks via **Export data**: unchanged data uses `preprocessed_wind_data_*.xlsx`; after deletions or magnetic/direction corrections the file is `processed_wind_data_*.xlsx` (with preprocessed, deleted, and correction sheets). **Load data** reloads both kinds of workbook (processed sheets restored when present)
 
 ## Requirements
 - Python 3.10+

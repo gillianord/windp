@@ -40,6 +40,7 @@ from WinDP_library.models.read_data import (
     RAW_FORMAT_DATE_DEFAULTS,
     detect_raw_wind_format,
     ensure_regular_frequency,
+    is_processed_workbook,
     read_processed_export,
     read_raw_wind,
 )
@@ -310,19 +311,9 @@ class WindDataProcessingApp:
         menubar = tk.Menu(self.root)
 
         file_menu = tk.Menu(menubar, tearoff=0)
-        file_menu.add_command(
-            label="Load preprocessed data", command=self.load_data
-        )
-        file_menu.add_command(
-            label="Load processed data", command=self.load_processed_data
-        )
+        file_menu.add_command(label="Load data", command=self.load_data)
         file_menu.add_separator()
-        file_menu.add_command(
-            label="Export preprocessed data", command=self.export_raw_data
-        )
-        file_menu.add_command(
-            label="Export processed data", command=self.export_processed_data
-        )
+        file_menu.add_command(label="Export data", command=self.export_data)
         menubar.add_cascade(label="File", menu=file_menu)
 
         view_menu = tk.Menu(menubar, tearoff=0)
@@ -663,7 +654,7 @@ class WindDataProcessingApp:
     def load_data(self) -> None:
         filename = filedialog.askopenfilename(
             parent=self.root,
-            title="Open preprocessed wind data",
+            title="Open wind data",
             filetypes=[
                 ("Wind data", "*.txt *.dat *.tsv *.csv *.xlsx *.xls *.xlsm"),
                 ("HOBO CSV", "*.csv"),
@@ -676,6 +667,13 @@ class WindDataProcessingApp:
         if not filename:
             return
 
+        if is_processed_workbook(filename):
+            self._load_processed_workbook(filename)
+            return
+
+        self._load_preprocessed_file(filename)
+
+    def _load_preprocessed_file(self, filename: str) -> None:
         directory, basename = os.path.split(filename)
         try:
             raw_format = detect_raw_wind_format(filename)
@@ -763,18 +761,7 @@ class WindDataProcessingApp:
             or "unconverted data remains" in message
         )
 
-    def load_processed_data(self) -> None:
-        filename = filedialog.askopenfilename(
-            parent=self.root,
-            title="Open processed wind data",
-            filetypes=[
-                ("Processed Excel", "*.xlsx *.xls *.xlsm"),
-                ("All files", "*.*"),
-            ],
-        )
-        if not filename:
-            return
-
+    def _load_processed_workbook(self, filename: str) -> None:
         directory, basename = os.path.split(filename)
         try:
             (
@@ -804,7 +791,7 @@ class WindDataProcessingApp:
                 self._validate_data(preprocessed)
         except Exception as exc:
             messagebox.showerror(
-                "Unable to load processed data",
+                "Unable to load wind data",
                 str(exc),
                 parent=self.root,
             )
@@ -826,7 +813,9 @@ class WindDataProcessingApp:
             directory=directory,
             basename=basename,
             center=center,
-            magnetic_correction_applied=True,
+            magnetic_correction_applied=(
+                magnetic_correction is not None and not magnetic_correction.empty
+            ),
             deletion_notes_by_time=deletion_notes_by_time,
             direction_corrections=direction_corrections,
             magnetic_correction_df=(
@@ -1085,47 +1074,18 @@ class WindDataProcessingApp:
             )
         return pd.DataFrame(rows)
 
-    def export_raw_data(self) -> None:
-        if self.raw_data is None or self.raw_data.empty:
-            messagebox.showwarning(
-                "Export preprocessed data",
-                "Load wind data before exporting.",
-                parent=self.root,
-            )
-            return
-
-        center = self._require_center_name()
-        if center is None:
-            return
-
-        path = self._prompt_export_directory(
-            "Select folder for preprocessed data export"
-        )
-        if path is None:
-            return
-
-        try:
-            output_filepath = write_raw_export(
-                path, center, self._export_columns(self.raw_data)
-            )
-        except Exception as exc:
-            messagebox.showerror(
-                "Export preprocessed data",
-                str(exc),
-                parent=self.root,
-            )
-            return
-
-        messagebox.showinfo(
-            "Export preprocessed data",
-            f"Preprocessed data exported to:\n{output_filepath}",
-            parent=self.root,
+    def _has_processing_changes(self) -> bool:
+        """True when deletions or magnetic / direction corrections exist."""
+        return (
+            bool(self.deleted_row_ids)
+            or self._direction_correction_export_frame() is not None
+            or self._magnetic_correction_export_frame() is not None
         )
 
-    def export_processed_data(self) -> None:
+    def export_data(self) -> None:
         if self.original_data is None or self.original_data.empty:
             messagebox.showwarning(
-                "Export processed data",
+                "Export data",
                 "Load wind data before exporting.",
                 parent=self.root,
             )
@@ -1135,35 +1095,42 @@ class WindDataProcessingApp:
         if center is None:
             return
 
-        path = self._prompt_export_directory("Select folder for processed data export")
+        path = self._prompt_export_directory("Select folder for data export")
         if path is None:
             return
 
         try:
-            output_filepath = write_processed_export(
-                path,
-                center,
-                self._processed_export_frame(),
-                deleted_df=self._deleted_export_frame(),
-                direction_correction_df=self._direction_correction_export_frame(),
-                magnetic_correction_df=self._magnetic_correction_export_frame(),
-                preprocessed_df=(
-                    self._export_columns(self.raw_data)
-                    if self.raw_data is not None and not self.raw_data.empty
-                    else None
-                ),
-            )
+            if self._has_processing_changes():
+                output_filepath = write_processed_export(
+                    path,
+                    center,
+                    self._processed_export_frame(),
+                    deleted_df=self._deleted_export_frame(),
+                    direction_correction_df=self._direction_correction_export_frame(),
+                    magnetic_correction_df=self._magnetic_correction_export_frame(),
+                    preprocessed_df=(
+                        self._export_columns(self.raw_data)
+                        if self.raw_data is not None and not self.raw_data.empty
+                        else None
+                    ),
+                )
+            else:
+                if self.raw_data is None or self.raw_data.empty:
+                    raise ValueError("No preprocessed data available to export.")
+                output_filepath = write_raw_export(
+                    path, center, self._export_columns(self.raw_data)
+                )
         except Exception as exc:
             messagebox.showerror(
-                "Export processed data",
+                "Export data",
                 str(exc),
                 parent=self.root,
             )
             return
 
         messagebox.showinfo(
-            "Export processed data",
-            f"Processed data exported to:\n{output_filepath}",
+            "Export data",
+            f"Data exported to:\n{output_filepath}",
             parent=self.root,
         )
 
