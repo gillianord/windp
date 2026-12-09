@@ -4,13 +4,13 @@ Desktop app for processing wind speed and direction data. Includes the WMM Decli
 <img src="app.png" width="952" height="501">
 
 ## Features
-- Load tab-delimited or Excel wind data files along with Hobo H21-USB and Campbell data logger formats 
+- Load tab-delimited or Excel wind data files along with Hobo H21-USB and Campbell data logger formats or reload processed data to continue working on data processing.
 - Interactive wind rose, polar scatter, and time-series plots with point selection
 - Toggle preprocessed (read-only) vs processed views and optional series overlays (gust, battery)
 - Magnetic correction to geographic North via the World Magnetic Model (WMM) through [pygeomag](https://github.com/boxpet/pygeomag). A midpoint date is used for the for the simple correction, while the complete correction applies the declination to each timestamp.  
 - Direction correction for incorrect anemometer orientation, with correction history
 - Manual deletion of outliers with notes and deletion history and option to undo deletions
-- Export Excel workbooks via **Export data**: unchanged data uses `preprocessed_wind_data_*.xlsx`; after deletions or magnetic/direction corrections the file is `processed_wind_data_*.xlsx` (with preprocessed, deleted, and correction sheets). **Load data** reloads both kinds of workbook (processed sheets restored when present)
+- Export data to Excel workbook. Unchanged data exports `preprocessed_wind_data_*.xlsx`; after deletions or magnetic/direction corrections `processed_wind_data_*.xlsx` is exported with preprocessed, deleted, and correction sheets which can be reloaded. 
 
 ## Requirements
 - Python 3.10+
